@@ -18,6 +18,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DomainTest {
@@ -33,6 +34,8 @@ class DomainTest {
         assertTrue(PasswordHasher.matches("password", PasswordHasher.hash("password")));
         assertFalse(PasswordHasher.matches("salah", PasswordHasher.hash("password")));
         assertFalse(PasswordHasher.matches("password", null));
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> PasswordHasher.hash("x", "ALGORITMA-NGAWUR"));
+        assertTrue(ex.getMessage().contains("ALGORITMA-NGAWUR"));
         Constructor<PasswordHasher> c = PasswordHasher.class.getDeclaredConstructor();
         c.setAccessible(true);
         c.newInstance();

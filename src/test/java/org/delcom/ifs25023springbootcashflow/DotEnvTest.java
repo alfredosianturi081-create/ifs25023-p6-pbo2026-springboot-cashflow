@@ -69,6 +69,22 @@ class DotEnvTest {
         System.clearProperty(KEY);
         DotEnv.applyLine(KEY + "=x");
         assertEquals("x", System.getProperty(KEY));
+        System.clearProperty(KEY);
+        DotEnv.applyLine(KEY + "='abc\"");
+        assertEquals("'abc\"", System.getProperty(KEY));
+        System.clearProperty(KEY);
+        DotEnv.applyLine(KEY + "=\"abc\"");
+        assertEquals("abc", System.getProperty(KEY));
+    }
+
+    @Test
+    void realEnvironmentVariableIsNotOverridden() {
+        String name = System.getenv().keySet().stream()
+                .filter(key -> !key.isEmpty() && key.indexOf('=') < 0)
+                .findFirst().orElseThrow();
+        String before = System.getProperty(name);
+        DotEnv.applyLine(name + "=nilai-dari-file");
+        assertEquals(before, System.getProperty(name));
     }
 
     @Test

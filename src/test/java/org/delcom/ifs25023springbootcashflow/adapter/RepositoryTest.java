@@ -102,6 +102,29 @@ class RepositoryTest {
     }
 
     @Test
+    void jdbcSaveUserWithoutIdInserts() {
+        JdbcUserRepository users = new JdbcUserRepository(h2());
+        User created = users.save(new User(null, "baru", "h", "User Baru", Role.USER, null));
+        assertNotNull(created.getId());
+        assertEquals("baru", users.findById(created.getId()).orElseThrow().getUsername());
+    }
+
+    @Test
+    void jdbcInsertFillsOrKeepsCreatedAt() {
+        DataSource ds = h2();
+        User u = new JdbcUserRepository(ds).save("u", "h", "U", Role.USER);
+        JdbcTransactionRepository repo = new JdbcTransactionRepository(ds);
+
+        Transaction noDate = repo.save(new Transaction(null, u.getId(), "Tanpa tanggal", 1, TransactionType.INCOME, null, null));
+        assertNotNull(noDate.getId());
+        assertNotNull(noDate.getCreatedAt());
+
+        java.time.LocalDateTime fixed = java.time.LocalDateTime.of(2026, 1, 2, 3, 4, 5);
+        Transaction withDate = repo.save(new Transaction(null, u.getId(), "Bertanggal", 1, TransactionType.EXPENSE, null, fixed));
+        assertEquals(fixed, repo.findById(withDate.getId()).orElseThrow().getCreatedAt());
+    }
+
+    @Test
     void schemaInitializerIsIdempotent() {
         DataSource ds = h2();
         SchemaInitializer.initialize(ds);

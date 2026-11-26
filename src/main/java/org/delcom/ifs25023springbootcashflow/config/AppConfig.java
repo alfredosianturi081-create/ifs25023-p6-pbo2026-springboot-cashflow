@@ -104,10 +104,8 @@ public class AppConfig {
         return new WebMvcConfigurer() {
             @Override
             public void addResourceHandlers(ResourceHandlerRegistry registry) {
-                String location = fileStorage.getRoot().toUri().toString();
-                if (!location.endsWith("/")) {
-                    location = location + "/";
-                }
+                // toUri() hanya diakhiri "/" bila folder sudah ada; normalisasi selalu satu "/".
+                String location = fileStorage.getRoot().toUri().toString().replaceAll("/+$", "") + "/";
                 registry.addResourceHandler("/uploads/**").addResourceLocations(location);
             }
         };
