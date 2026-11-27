@@ -30,6 +30,9 @@ public class BootstrapLandmarkListener implements VaadinServiceInitListener {
     @Override
     public void serviceInit(ServiceInitEvent event) {
         event.addIndexHtmlRequestListener(response -> {
+            // Favicon eksplisit: tanpa ini browser meminta /favicon.ico (404) dan menodai audit.
+            response.getDocument().head().appendElement("link")
+                    .attr("rel", "icon").attr("type", "image/png").attr("href", "/icons/icon.png");
             Element body = response.getDocument().body();
             Element main = body.prependElement("main")
                     .attr("id", PLACEHOLDER_ID)
