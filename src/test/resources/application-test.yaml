@@ -12,6 +12,8 @@ app:
   root-username: admin
   root-password: admin
   upload-dir: target/test-uploads
+  warmup:
+    enabled: false
   openai:
     endpoint: http://localhost:0/v1
     key: test-key

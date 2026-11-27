@@ -31,13 +31,16 @@ server:
         same-site: lax
   compression:
     enabled: true
-    min-response-size: 512
-    mime-types: text/html,text/css,text/javascript,application/javascript,application/json,application/manifest+json,image/svg+xml
+    min-response-size: 256
+    mime-types: text/html,text/css,text/javascript,application/javascript,application/json,application/manifest+json,image/svg+xml,text/plain,application/x-javascript
 
 app:
   root-username: ${ROOT_USERNAME:admin}
   root-password: ${ROOT_PASSWORD:admin}
   upload-dir: ${UPLOAD_DIR:uploads}
+  # Pemanasan halaman publik setelah start (mempercepat request pertama).
+  warmup:
+    enabled: ${WARMUP_ENABLED:true}
   # Integrasi AI (OpenAI-compatible). Isi lewat .env atau environment server.
   openai:
     endpoint: ${OPENAI_ENDPOINT:https://delcom.org/api/v1}

@@ -24,7 +24,8 @@ public class LoadingIndicatorInitListener implements VaadinServiceInitListener {
             uiEvent.getUI().getPage().executeJs(
                     "const hide=()=>document.querySelectorAll('vaadin-connection-indicator')"
                             + ".forEach(e=>e.setAttribute('aria-hidden','true'));"
-                            + "hide();new MutationObserver(hide).observe(document.body,{childList:true});");
+                            + "hide();const o=new MutationObserver(hide);o.observe(document.body,{childList:true});"
+                            + "setTimeout(()=>{hide();o.disconnect();},3000);");
         });
     }
 }
