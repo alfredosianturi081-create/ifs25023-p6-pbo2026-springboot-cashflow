@@ -20,6 +20,11 @@ public class LoadingIndicatorInitListener implements VaadinServiceInitListener {
             uiEvent.getUI().getPage().setTitle("Cash Flow");
             // Atribut lang pada <html> (aksesibilitas & SEO).
             uiEvent.getUI().getPage().executeJs("document.documentElement.lang = 'id';");
+            // Indikator koneksi Vaadin berada di luar landmark (axe rule "region"); sembunyikan dari pembaca layar.
+            uiEvent.getUI().getPage().executeJs(
+                    "const hide=()=>document.querySelectorAll('vaadin-connection-indicator')"
+                            + ".forEach(e=>e.setAttribute('aria-hidden','true'));"
+                            + "hide();new MutationObserver(hide).observe(document.body,{childList:true});");
         });
     }
 }

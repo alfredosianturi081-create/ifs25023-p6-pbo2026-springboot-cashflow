@@ -120,7 +120,7 @@ public class FinanceView extends VerticalLayout {
                 .set("display", "block")
                 .set("font-size", "0.875rem")
                 .set("font-weight", "500")
-                .set("color", accent);
+                .set("color", valueColor);
         value.getStyle()
                 .set("display", "block")
                 .set("margin-top", "0.35rem")
