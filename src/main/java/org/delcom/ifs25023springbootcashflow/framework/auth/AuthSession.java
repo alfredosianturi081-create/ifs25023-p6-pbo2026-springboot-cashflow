@@ -152,17 +152,6 @@ public final class AuthSession {
         response.addCookie(cookie);
     }
 
-    /** Cookie login bertanda tangan; dipakai juga oleh halaman login ringan (LightLoginFilter). */
-    static Cookie newUserCookie(int userId, boolean secure) {
-        Cookie cookie = new Cookie(COOKIE_NAME, CookieSigner.sign(userId));
-        cookie.setPath("/");
-        cookie.setHttpOnly(true);
-        cookie.setSecure(secure);
-        cookie.setAttribute("SameSite", "Lax");
-        cookie.setMaxAge(COOKIE_MAX_AGE_SECONDS);
-        return cookie;
-    }
-
     /** Cookie ditandai Secure bila request HTTPS (termasuk di belakang reverse proxy). */
     private static boolean isSecureRequest() {
         VaadinRequest request = VaadinService.getCurrentRequest();
