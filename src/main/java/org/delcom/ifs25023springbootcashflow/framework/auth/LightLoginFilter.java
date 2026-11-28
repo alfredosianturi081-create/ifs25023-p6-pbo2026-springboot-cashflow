@@ -21,23 +21,21 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 /**
- * Halaman /login dan /register ringan: HTML biasa dari server (tanpa bundel JavaScript Vaadin)
- * sehingga cepat dimuat. Form memakai ID native (login-username, login-password, login-submit,
- * register-fullname, register-username, register-password, register-confirm, register-submit).
- * Setelah login berhasil, HTTP session baru ditandai login dan pengguna diarahkan ke "/".
+ * Halaman /login ringan: HTML biasa dari server (tanpa bundel JavaScript Vaadin) sehingga cepat dimuat.
+ * Form memakai ID native login-username, login-password, dan login-submit. Setelah login berhasil,
+ * HTTP session baru ditandai login dan pengguna diarahkan ke "/", lalu sesi dipulihkan oleh AuthSession (tanpa cookie buatan sendiri).
  *
- * <p>Permintaan internal Vaadin (query "v-r") dan non-form tidak disentuh.</p>
+ * <p>Permintaan internal Vaadin (query "v-r") dan non-form tidak disentuh. Halaman tetap bisa dibuka
+ * walau sudah login. Header menolak caching dan embedding agar halaman bersifat privat.</p>
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 1)
 public class LightLoginFilter implements Filter {
 
     private static final String LOGIN_PATH = "/login";
-    private static final String REGISTER_PATH = "/register";
     private static final String HOME_PATH = "/";
     private static final String FORM_TYPE = "application/x-www-form-urlencoded";
-    private static final String MESSAGE_MARKER = "<!--MESSAGE-->";
-    private static final String FIELDS_MARKER = "<!--FIELDS-->";
+    private static final String ERROR_MARKER = "<!--ERROR-->";
 
     private static final String PAGE = """
             <!doctype html>
@@ -45,8 +43,8 @@ public class LightLoginFilter implements Filter {
             <head>
             <meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">
-            <title>{{title}} | Cash Flow</title>
-            <meta name="description" content="{{description}}">
+            <title>Login | Cash Flow</title>
+            <meta name="description" content="Masuk ke Cash Flow, aplikasi catatan keuangan pribadi untuk mencatat pemasukan, pengeluaran, dan memantau saldo.">
             <meta name="theme-color" content="#2563EB">
             <link rel="icon" type="image/png" href="/icons/icon.png">
             <style>
@@ -62,42 +60,26 @@ public class LightLoginFilter implements Filter {
             button{width:100%;margin-top:18px;padding:11px 14px;border:0;border-radius:8px;background:#1D4ED8;color:#FFFFFF;font-size:1rem;font-weight:600;cursor:pointer}
             button:hover{background:#1E40AF}
             .err{margin:0 0 8px;padding:10px 12px;border-radius:8px;background:#FEF2F2;border:1px solid #FCA5A5;color:#991B1B}
-            .ok{margin:0 0 8px;padding:10px 12px;border-radius:8px;background:#F0FDF4;border:1px solid #86EFAC;color:#166534}
             .alt{margin:16px 0 0;text-align:right}
             a{color:#1D4ED8;cursor:pointer}
             </style>
             </head>
             <body>
             <main>
-            <form method="post" action="{{action}}">
-            <h1>{{heading}}</h1>
-            <p class="sub">{{subtitle}}</p>
-            <!--MESSAGE-->
-            <!--FIELDS-->
-            <button id="{{submitId}}" type="submit">{{heading}}</button>
-            <p class="alt"><a href="{{altHref}}">{{altText}}</a></p>
-            </form>
-            </main>
-            </body>
-            </html>
-            """;
-
-    private static final String LOGIN_FIELDS = """
+            <form method="post" action="/login">
+            <h1>Masuk</h1>
+            <p class="sub">Masuk untuk mengelola catatan keuangan kamu</p>
+            <!--ERROR-->
             <label for="login-username">Username</label>
             <input id="login-username" name="username" type="text" autocomplete="username" required>
             <label for="login-password">Password</label>
             <input id="login-password" name="password" type="password" autocomplete="current-password" required>
-            """;
-
-    private static final String REGISTER_FIELDS = """
-            <label for="register-fullname">Nama Lengkap</label>
-            <input id="register-fullname" name="fullName" type="text" autocomplete="name" value="{{fullName}}" required>
-            <label for="register-username">Username</label>
-            <input id="register-username" name="username" type="text" autocomplete="username" value="{{username}}" required>
-            <label for="register-password">Password</label>
-            <input id="register-password" name="password" type="password" autocomplete="new-password" required>
-            <label for="register-confirm">Konfirmasi Password</label>
-            <input id="register-confirm" name="confirm" type="password" autocomplete="new-password" required>
+            <button id="login-submit" type="submit">Masuk</button>
+            <p class="alt"><a href="/register">Belum punya akun? Daftar</a></p>
+            </form>
+            </main>
+            </body>
+            </html>
             """;
 
     private final AuthUseCase authUseCase;
@@ -110,34 +92,24 @@ public class LightLoginFilter implements Filter {
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
             throws IOException, ServletException {
         if (request instanceof HttpServletRequest req && response instanceof HttpServletResponse res
-                && isLightRequest(req)) {
-            boolean register = REGISTER_PATH.equals(req.getRequestURI());
+                && isLoginRequest(req)) {
             String method = req.getMethod();
             if ("POST".equals(method) && isFormPost(req)) {
-                if (register) {
-                    handleRegister(req, res);
-                } else {
-                    handleLogin(req, res);
-                }
+                handleLogin(req, res);
                 return;
             }
             if ("GET".equals(method) || "HEAD".equals(method)) {
-                String info = !register && "1".equals(req.getParameter("registered"))
-                        ? "<p class=\"ok\" role=\"status\">Registrasi berhasil, silakan masuk</p>"
-                        : "";
-                render(res, register, info, "", "");
+                render(res, null);
                 return;
             }
         }
         chain.doFilter(request, response);
     }
 
-    /** Hanya path /login dan /register murni; permintaan internal Vaadin (v-r=...) dibiarkan lewat. */
-    private static boolean isLightRequest(HttpServletRequest req) {
-        String uri = req.getRequestURI();
+    /** Hanya path /login murni; permintaan internal Vaadin (v-r=...) dibiarkan lewat. */
+    private static boolean isLoginRequest(HttpServletRequest req) {
         String query = req.getQueryString();
-        return (LOGIN_PATH.equals(uri) || REGISTER_PATH.equals(uri))
-                && (query == null || !query.contains("v-r="));
+        return LOGIN_PATH.equals(req.getRequestURI()) && (query == null || !query.contains("v-r="));
     }
 
     private static boolean isFormPost(HttpServletRequest req) {
@@ -155,66 +127,24 @@ public class LightLoginFilter implements Filter {
                 oldSession.invalidate();
             }
             AuthSession.markLoggedIn(req.getSession(true), user.getId());
-            redirect(res, HOME_PATH);
+            res.setHeader("Cache-Control", "no-store");
+            res.setStatus(HttpServletResponse.SC_SEE_OTHER);
+            res.setHeader("Location", HOME_PATH);
         } catch (ValidationException ex) {
-            render(res, false, errorMarkup(ex.getMessage()), "", "");
+            render(res, ex.getMessage());
         }
     }
 
-    private void handleRegister(HttpServletRequest req, HttpServletResponse res) throws IOException {
-        req.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        String fullName = req.getParameter("fullName");
-        String username = req.getParameter("username");
-        try {
-            String password = req.getParameter("password");
-            if (password == null || !password.equals(req.getParameter("confirm"))) {
-                throw new ValidationException("Konfirmasi password tidak sama");
-            }
-            authUseCase.register(username, password, fullName);
-            redirect(res, LOGIN_PATH + "?registered=1");
-        } catch (ValidationException ex) {
-            render(res, true, errorMarkup(ex.getMessage()), fullName, username);
-        }
-    }
-
-    private static String errorMarkup(String message) {
-        return "<p class=\"err\" role=\"alert\">" + HtmlUtils.htmlEscape(message) + "</p>";
-    }
-
-    private static void redirect(HttpServletResponse res, String location) {
-        res.setHeader("Cache-Control", "no-store");
-        res.setStatus(HttpServletResponse.SC_SEE_OTHER);
-        res.setHeader("Location", location);
-    }
-
-    private static void render(HttpServletResponse res, boolean register, String message,
-                               String fullName, String username) throws IOException {
-        String fields = register
-                ? REGISTER_FIELDS
-                .replace("{{fullName}}", HtmlUtils.htmlEscape(fullName == null ? "" : fullName))
-                .replace("{{username}}", HtmlUtils.htmlEscape(username == null ? "" : username))
-                : LOGIN_FIELDS;
-        String page = PAGE
-                .replace("{{title}}", register ? "Daftar" : "Login")
-                .replace("{{description}}", register
-                        ? "Buat akun Cash Flow untuk mulai mencatat pemasukan dan pengeluaran serta memantau saldo."
-                        : "Masuk ke Cash Flow, aplikasi catatan keuangan pribadi untuk mencatat pemasukan, pengeluaran, dan memantau saldo.")
-                .replace("{{action}}", register ? REGISTER_PATH : LOGIN_PATH)
-                .replace("{{heading}}", register ? "Daftar" : "Masuk")
-                .replace("{{subtitle}}", register
-                        ? "Buat akun baru untuk mulai mencatat keuangan"
-                        : "Masuk untuk mengelola catatan keuangan kamu")
-                .replace("{{submitId}}", register ? "register-submit" : "login-submit")
-                .replace("{{altHref}}", register ? LOGIN_PATH : REGISTER_PATH)
-                .replace("{{altText}}", register ? "Sudah punya akun? Masuk" : "Belum punya akun? Daftar")
-                .replace(MESSAGE_MARKER, message)
-                .replace(FIELDS_MARKER, fields);
+    private static void render(HttpServletResponse res, String errorMessage) throws IOException {
+        String error = errorMessage == null
+                ? ""
+                : "<p class=\"err\" role=\"alert\">" + HtmlUtils.htmlEscape(errorMessage) + "</p>";
         res.setStatus(HttpServletResponse.SC_OK);
         res.setContentType("text/html;charset=UTF-8");
         res.setHeader("Cache-Control", "no-store");
         res.setHeader("X-Content-Type-Options", "nosniff");
         res.setHeader("X-Frame-Options", "DENY");
         res.setHeader("Referrer-Policy", "same-origin");
-        res.getWriter().write(page);
+        res.getWriter().write(PAGE.replace(ERROR_MARKER, error));
     }
 }
